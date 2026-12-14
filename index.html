@@ -1,22 +1,630 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f4ed">
-  <meta name="description" content="A pocket notebook for live performance.">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icon-192.png">
-  <link rel="apple-touch-icon" href="./touch.png">
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
-  <title>Pocket Index</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Notes">
+<meta name="description" content="A digital force bag for magicians and mentalists, disguised as a notes app.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Notes</title>
+<style>
+:root{
+  --bg:#f2f2f7; --card:#fff; --text:#000; --sub:#8a8a8e; --sep:rgba(60,60,67,.18);
+  --accent:#d9a400; --field:rgba(118,118,128,.12); --danger:#ff3b30; --paper:#fff;
+  --sheet:#f2f2f7;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#000;--card:#1c1c1e;--text:#fff;--sub:#8d8d93;--sep:rgba(84,84,88,.6);
+  --accent:#ffcc00;--field:rgba(118,118,128,.24);--paper:#000;--sheet:#000}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--text)}
+.view{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);
+  padding-top:env(safe-area-inset-top);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.view.hidden{display:none}
+.bar{display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 12px;flex:none}
+.link{color:var(--accent);font-size:17px;display:flex;align-items:center;gap:2px;min-height:44px}
+.chev{font-size:28px;line-height:1;margin-top:-3px;font-weight:300}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(env(safe-area-inset-bottom) + 60px)}
+h1.big{font-size:34px;font-weight:700;margin:2px 16px 8px;letter-spacing:.2px}
+.search{margin:0 16px 14px;position:relative}
+.search input{width:100%;border:0;border-radius:10px;background:var(--field);height:36px;padding:0 10px 0 32px;font-size:17px;outline:none;-webkit-user-select:text;user-select:text}
+.search svg{position:absolute;left:9px;top:10px;width:16px;height:16px;fill:var(--sub)}
+.group-h{font-size:20px;font-weight:700;margin:14px 16px 8px}
+.group{background:var(--card);border-radius:10px;margin:0 16px;overflow:hidden}
+.row{display:block;width:100%;text-align:left;padding:11px 16px 11px 0;margin-left:16px;border-bottom:.5px solid var(--sep)}
+.row:last-child{border-bottom:0}
+.row .t{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{font-size:15px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s b{color:var(--text);font-weight:400;opacity:.85}
+.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;
+  padding:8px 16px calc(env(safe-area-inset-bottom) + 8px);background:var(--bg);border-top:.5px solid var(--sep);font-size:11px;color:var(--text)}
+.bottom .count{flex:1;text-align:center;font-size:12px}
+.icon{width:26px;height:26px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Note */
+#note{background:var(--paper)}
+#note .scroll{padding:0 20px 80px}
+.date{text-align:center;color:var(--sub);font-size:13px;margin:6px 0 14px}
+.note-title{font-size:28px;font-weight:700;margin:0 0 10px;outline:none}
+ol.items{margin:0;padding:0;list-style:none;font-size:17px;line-height:1.55}
+ol.items li{display:flex;gap:8px;padding:1px 0}
+ol.items li .n{min-width:2.2em;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+ol.items li .v{transition:filter .35s,opacity .35s}
+ol.items.hiddenmode li .v.hid{filter:blur(7px);opacity:.55}
+ol.items.hiddenmode li{cursor:pointer}
+.note-blank{min-height:60vh;font-size:17px;outline:none;-webkit-user-select:text;user-select:text}
+
+/* Sheets (settings) */
+.sheet{background:var(--sheet)}
+.sheet .bar{border-bottom:.5px solid var(--sep)}
+.sheet h2{font-size:17px;font-weight:600;margin:0}
+.sec{margin:22px 16px 0}
+.sec > .lbl{font-size:13px;color:var(--sub);text-transform:uppercase;letter-spacing:.3px;margin:0 16px 6px}
+.sec > .foot{font-size:13px;color:var(--sub);margin:6px 16px 0;line-height:1.4}
+.cell{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);padding:11px 16px;min-height:44px;border-bottom:.5px solid var(--sep);font-size:17px;width:100%;text-align:left}
+.cells{border-radius:10px;overflow:hidden}
+.cells .cell:last-child{border-bottom:0}
+.cell .val{color:var(--sub);font-size:16px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell.act{color:var(--accent)}
+.cell.danger{color:var(--danger)}
+.seg{display:flex;background:var(--field);border-radius:9px;padding:2px;width:100%}
+.seg button{flex:1;padding:7px 4px;border-radius:7px;font-size:14px;font-weight:500}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.sw{position:relative;width:51px;height:31px;flex:none}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw span{position:absolute;inset:0;border-radius:31px;background:var(--field);transition:.2s}
+.sw span::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:.2s}
+.sw input:checked + span{background:#34c759}
+.sw input:checked + span::after{transform:translateX(20px)}
+.field{width:100%;border:0;background:var(--card);padding:12px 16px;font-size:17px;outline:none;border-radius:10px;-webkit-user-select:text;user-select:text}
+textarea.field{min-height:300px;line-height:1.45;resize:vertical;font-size:16px}
+select.field{appearance:none;-webkit-appearance:none}
+.help{background:var(--card);border-radius:10px;padding:14px 16px;font-size:15px;line-height:1.5}
+.help h3{font-size:16px;margin:12px 0 4px}
+.help h3:first-child{margin-top:0}
+.help p,.help ol{margin:0 0 8px}
+.help ol{padding-left:20px}
+.help code{background:var(--field);padding:1px 5px;border-radius:5px;font-size:14px}
+#blank{background:var(--bg);touch-action:none;padding:0}
+#practice{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 18px);text-align:center;font-size:13px;color:var(--sub);opacity:.6;font-variant-numeric:tabular-nums;pointer-events:none}
+#folder.fadein{animation:fadein .28s ease-out}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.keymap{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:8px;max-width:220px}
+.keymap span{background:var(--field);border-radius:6px;text-align:center;padding:6px 0;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 70px);transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:50;max-width:85vw;text-align:center}
+.toast.show{opacity:1}
+</style>
 </head>
 <body>
-  <main id="app"></main>
-  <dialog id="dialog"></dialog>
-  <template id="mark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span></template>
-  <noscript>Pocket Index requires JavaScript.</noscript>
+
+<!-- ============ BLANK LAUNCH SCREEN (invisible keypad) ============ -->
+<section id="blank" class="view hidden" aria-hidden="true">
+  <div id="practice"></div>
+</section>
+
+<!-- ============ FOLDER (note list) ============ -->
+<section id="folder" class="view">
+  <div class="bar">
+    <button class="link" id="foldersBtn"><span class="chev">‹</span>Folders</button>
+    <button class="link" id="editBtn">Edit</button>
+  </div>
+  <div class="scroll">
+    <h1 class="big">Notes</h1>
+    <div class="search">
+      <svg viewBox="0 0 16 16"><path d="M6.5 1a5.5 5.5 0 0 1 4.38 8.83l3.65 3.64a.75.75 0 0 1-1.06 1.06l-3.64-3.65A5.5 5.5 0 1 1 6.5 1Zm0 1.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg>
+      <input id="search" type="search" placeholder="Search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    </div>
+    <div class="group-h" id="todayH">Previous 7 Days</div>
+    <div class="group" id="noteList"></div>
+  </div>
+  <div class="bottom">
+    <span style="width:26px"></span>
+    <span class="count" id="noteCount"></span>
+    <button id="composeBtn" aria-label="New note"><svg class="icon" viewBox="0 0 24 24"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg></button>
+  </div>
+</section>
+
+<!-- ============ NOTE ============ -->
+<section id="note" class="view hidden">
+  <div class="bar">
+    <button class="link" id="backBtn"><span class="chev">‹</span>Notes</button>
+    <div style="display:flex;gap:18px">
+      <button aria-label="Share" id="shareBtn"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg></button>
+      <button aria-label="More"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="12" r=".6" fill="currentColor"/><circle cx="12" cy="12" r=".6"/><circle cx="16" cy="12" r=".6"/></svg></button>
+    </div>
+  </div>
+  <div class="scroll" id="noteScroll">
+    <div class="date" id="noteDate"></div>
+    <div id="noteBody"></div>
+  </div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section id="settings" class="view sheet hidden">
+  <div class="bar">
+    <span style="width:60px"></span>
+    <h2>Force Bag</h2>
+    <button class="link" id="settingsDone" style="font-weight:600;width:60px;justify-content:flex-end">Done</button>
+  </div>
+  <div class="scroll" id="settingsBody"></div>
+</section>
+
+<!-- ============ LIST EDITOR ============ -->
+<section id="editor" class="view sheet hidden">
+  <div class="bar">
+    <button class="link" id="editorCancel">Cancel</button>
+    <h2 id="editorTitle">Edit List</h2>
+    <button class="link" id="editorSave" style="font-weight:600">Save</button>
+  </div>
+  <div class="scroll" id="editorBody"></div>
+</section>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+'use strict';
+/* =========================================================
+   Digital force bag — original implementation.
+   Every list contains unique items. When the spectator picks a
+   position (by number, or by tapping a hidden row), the force
+   item is swapped into that position and the displaced item takes
+   the force item's old spot, so the full list still shows every
+   item exactly once.
+   ========================================================= */
+
+const STORE = 'forcebag.v1';
+
+const DEFAULT_LISTS = [
+  { name: 'Things to Pack', force: 'Umbrella', items: [
+    'Apple','Backpack','Balloon','Banana','Battery','Bell','Bicycle helmet','Blanket','Book','Bottle opener',
+    'Bracelet','Brush','Bucket','Calculator','Calendar','Camera','Candle','Cap','Chess set','Chopsticks',
+    'Clock','Coat hanger','Coffee mug','Coin','Comb','Compass','Cookbook','Crayon','Cup','Deck of cards',
+    'Dice','Doorbell','Drum','Earrings','Envelope','Eraser','Fan','Feather','Flashlight','Flower pot',
+    'Football','Fork','Frying pan','Glasses','Globe','Glove','Guitar','Hammer','Harmonica','Headphones',
+    'Honey jar','Hourglass','Jigsaw puzzle','Kettle','Key','Kite','Ladder','Lamp','Lemon','Lipstick',
+    'Lock','Magnifying glass','Map','Marble','Matches','Mirror','Mittens','Necklace','Needle','Newspaper',
+    'Notebook','Orange','Paintbrush','Paperclip','Passport','Pen','Pencil','Pillow','Pineapple','Plate',
+    'Postcard','Radio','Ring','Rubber duck','Ruler','Sandwich','Scarf','Scissors','Seashell','Shoe',
+    'Soap','Sock','Spoon','Stapler','Sunglasses','Teapot','Teddy bear','Toothbrush','Umbrella','Watch'
+  ]},
+  { name: 'Places to Visit', force: 'Japan', items: [
+    'Argentina','Australia','Austria','Bahamas','Bangladesh','Belgium','Bolivia','Botswana','Brazil','Bulgaria',
+    'Cambodia','Cameroon','Canada','Chile','China','Colombia','Costa Rica','Croatia','Cuba','Cyprus',
+    'Czechia','Denmark','Ecuador','Egypt','Estonia','Ethiopia','Fiji','Finland','France','Germany',
+    'Ghana','Greece','Guatemala','Honduras','Hungary','Iceland','India','Indonesia','Ireland','Israel',
+    'Italy','Jamaica','Japan','Jordan','Kenya','Laos','Latvia','Lebanon','Lithuania','Luxembourg',
+    'Madagascar','Malaysia','Maldives','Malta','Mexico','Monaco','Mongolia','Morocco','Mozambique','Namibia',
+    'Nepal','Netherlands','New Zealand','Nicaragua','Nigeria','Norway','Oman','Panama','Paraguay','Peru',
+    'Philippines','Poland','Portugal','Qatar','Romania','Rwanda','Samoa','Scotland','Senegal','Serbia',
+    'Singapore','Slovakia','Slovenia','South Africa','South Korea','Spain','Sri Lanka','Sweden','Switzerland','Tanzania',
+    'Thailand','Tonga','Tunisia','Turkey','Uganda','Ukraine','Uruguay','Vietnam','Wales','Zambia'
+  ]}
+];
+
+const DECOYS = [
+  { title: 'Groceries', preview: 'Milk, eggs, sourdough, spinach', body: 'Milk\nEggs\nSourdough\nSpinach\nCoffee beans\nTomatoes' },
+  { title: 'Gift ideas', preview: 'Mum – scarf? Dad – new headphones', body: 'Mum – scarf?\nDad – new headphones\nSam – board game' },
+  { title: 'Wi-Fi', preview: 'Guest network: Home-Guest', body: 'Guest network: Home-Guest' }
+];
+
+function defaults(){
+  return {
+    lists: DEFAULT_LISTS.map((l,i)=>({ id: 'l'+i+Date.now().toString(36), name:l.name, items:[...l.items], force:l.force })),
+    mode: 'number',        // 'number' | 'tap'
+    shuffle: true,         // different order every performance
+    decoys: true,          // show decoy notes in the list
+    numberOnly: true,      // hide items before the forced number? (no: always visible) – kept for future
+    peek: false,           // show force item faintly in the note date line
+    startBlank: true,      // open on the blank keypad screen
+    practice: false,       // show the entered code faintly (rehearsal only)
+    seenIntro: false
+  };
+}
+
+let S;
+try { S = JSON.parse(localStorage.getItem(STORE)); } catch(e){ S = null; }
+if (!S || !Array.isArray(S.lists)) S = defaults();
+S = Object.assign(defaults(), S);
+const save = () => { try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} };
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2200); }
+function show(id){ for (const v of document.querySelectorAll('.view')) v.classList.toggle('hidden', v.id!==id); }
+function shuffled(a){ a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+
+/* ---------------- Folder (note list) ---------------- */
+const now = new Date();
+function fmtTime(d){ return d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }
+function fmtDay(offset){ const d=new Date(); d.setDate(d.getDate()-offset); return d.toLocaleDateString([], {weekday:'long'}); }
+
+/* ---------------- Blank screen: invisible keypad ----------------
+   The screen is split into a 3 × 4 grid laid out like a phone keypad:
+       1 2 3
+       4 5 6
+       7 8 9
+       ⌫ 0 ·
+   Tap   = digit (bottom-left deletes the last digit)
+   Swipe → (right) = start the optional second number (which item to force)
+   Swipe ↓ (down)  = clear everything
+   Swipe ↑ (up)    = done: the Notes list fades in, armed
+------------------------------------------------------------------ */
+let code = { pos:'', item:'', stage:0 };   // stage 0 = position, 1 = item number
+let armed = null;                          // { pos, item } consumed by the next list note
+
+function showBlank(){
+  code = { pos:'', item:'', stage:0 };
+  updatePractice();
+  show('blank');
+}
+function updatePractice(){
+  $('#practice').textContent = S.practice ? (code.pos || '–') + (code.stage ? ' / ' + (code.item || '–') : '') : '';
+}
+function keyAt(x, y){
+  const r = $('#blank').getBoundingClientRect();
+  const col = Math.min(2, Math.floor((x - r.left) / (r.width / 3)));
+  const row = Math.min(3, Math.floor((y - r.top) / (r.height / 4)));
+  return [['1','2','3'],['4','5','6'],['7','8','9'],['del','0',null]][row][col];
+}
+let gp = null;
+$('#blank').addEventListener('pointerdown', e => { gp = { x:e.clientX, y:e.clientY, t:Date.now() }; });
+$('#blank').addEventListener('pointerup', e => {
+  if (!gp) return;
+  const dx = e.clientX - gp.x, dy = e.clientY - gp.y, ax = Math.abs(dx), ay = Math.abs(dy);
+  const start = gp; gp = null;
+  if (ay > 50 && ay > ax){
+    if (dy < 0) commitBlank(); else { code = { pos:'', item:'', stage:0 }; updatePractice(); }
+    return;
+  }
+  if (ax > 50 && dx > 0){ code.stage = 1; updatePractice(); return; }
+  if (ax < 20 && ay < 20){
+    const k = keyAt(start.x, start.y);
+    const f = code.stage ? 'item' : 'pos';
+    if (k === 'del') code[f] = code[f].slice(0, -1);
+    else if (k && code[f].length < 4) code[f] += k;
+    if (navigator.vibrate) try{ navigator.vibrate(8); }catch(_){}
+    updatePractice();
+  }
+});
+$('#blank').addEventListener('pointercancel', () => { gp = null; });
+
+function commitBlank(){
+  const pos = parseInt(code.pos, 10), item = parseInt(code.item, 10);
+  armed = (pos > 0 || item > 0) ? { pos: pos > 0 ? pos : null, item: item > 0 ? item : null } : null;
+  const f = $('#folder'); f.classList.remove('fadein'); void f.offsetWidth; f.classList.add('fadein');
+  $('#search').value = ''; renderFolder(); show('folder');
+}
+
+function renderFolder(){
+  const q = $('#search').value.trim();
+  const hasDigit = false;
+  const entries = [];
+  S.lists.forEach((l,i)=> entries.push({ kind:'list', idx:i, title:l.name, time: i===0 ? fmtTime(now) : fmtDay(i), preview: `${l.items.length} items` }));
+  if (S.decoys) DECOYS.forEach((d,i)=> entries.push({ kind:'decoy', idx:i, title:d.title, time: fmtDay(i+2), preview:d.preview }));
+  // Real-looking filtering — but never while a secret number is being typed.
+  const shown = (!q || hasDigit) ? entries : entries.filter(e => norm(e.title+' '+e.preview).includes(norm(q)));
+  $('#noteList').innerHTML = shown.map(e =>
+    `<button class="row" data-kind="${e.kind}" data-idx="${e.idx}"><div class="t">${esc(e.title)}</div><div class="s"><b>${esc(e.time)}</b>&nbsp;&nbsp;${esc(e.preview)}</div></button>`
+  ).join('') || `<div class="row"><div class="s">No Results</div></div>`;
+  $('#noteCount').textContent = `${entries.length} Notes`;
+}
+
+$('#search').addEventListener('input', renderFolder);
+/* Long-press the big "Notes" title to go back to the blank keypad screen. */
+let lpb;
+$('.big').addEventListener('pointerdown', ()=>{ lpb=setTimeout(showBlank, 600); });
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('.big').addEventListener(ev, ()=>clearTimeout(lpb)));
+$('#search').addEventListener('keydown', e => { if (e.key==='Enter') e.target.blur(); });
+
+$('#noteList').addEventListener('click', e => {
+  const b = e.target.closest('.row[data-kind]'); if (!b) return;
+  if (b.dataset.kind==='list') openList(+b.dataset.idx); else openDecoy(+b.dataset.idx);
+});
+
+/* Secret way into settings: triple-tap "Folders" (or long-press "Edit"). */
+let taps=[];
+$('#foldersBtn').addEventListener('click', ()=>{
+  const t=Date.now(); taps=taps.filter(x=>t-x<700); taps.push(t);
+  if (taps.length>=3){ taps=[]; openSettings(); }
+});
+let lp;
+$('#editBtn').addEventListener('pointerdown', ()=>{ lp=setTimeout(openSettings, 700); });
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('#editBtn').addEventListener(ev, ()=>clearTimeout(lp)));
+
+$('#composeBtn').addEventListener('click', ()=>{
+  $('#noteDate').textContent = longDate(new Date());
+  $('#noteBody').innerHTML = `<div class="note-blank" contenteditable="true"></div>`;
+  show('note'); setTimeout(()=>$('.note-blank').focus(), 50);
+});
+
+/* ---------------- Note ---------------- */
+function longDate(d){ return d.toLocaleDateString([], {month:'long', day:'numeric', year:'numeric'}) + ' at ' + fmtTime(d); }
+
+let perf = null; // current performance state
+
+function parseSecret(q){
+  // "37"          -> force the list's chosen item at position 37
+  // "37 tiger"    -> force the item best matching "tiger" at position 37 (live second input)
+  // "tiger"       -> no number; ignored (normal search)
+  const m = q.trim().match(/^(\d{1,4})\s*(.*)$/);
+  if (!m) return null;
+  return { pos: parseInt(m[1],10), text: m[2].trim() };
+}
+
+function findItem(items, text){
+  const t = norm(text); if (!t) return -1;
+  let i = items.findIndex(x=>norm(x)===t); if (i>=0) return i;
+  i = items.findIndex(x=>norm(x).startsWith(t)); if (i>=0) return i;
+  return items.findIndex(x=>norm(x).includes(t));
+}
+
+function openList(idx){
+  const list = S.lists[idx];
+  const secret = armed; armed = null;   // one performance per code
+  let order = S.shuffle ? shuffled(list.items) : [...list.items];
+  let forceText = list.force;
+  if (secret && secret.item && secret.item <= list.items.length){
+    forceText = list.items[secret.item - 1];   // numbered as in the list editor
+  }
+  if (S.mode==='number' && secret && secret.pos>=1 && secret.pos<=order.length){
+    const f = order.indexOf(forceText);
+    if (f>=0) [order[secret.pos-1], order[f]] = [order[f], order[secret.pos-1]];
+  }
+  perf = { list, order, forceText, forced: false };
+  // Wipe the evidence: the search box is empty when the spectator looks again.
+  $('#search').value=''; $('#search').blur(); renderFolder();
+
+  $('#noteDate').textContent = longDate(new Date(Date.now() - 1000*60*60*26)) + (S.peek ? ' ·' + ' ' + forceText.slice(0,2).toLowerCase() : '');
+  const hidden = S.mode==='tap';
+  $('#noteBody').innerHTML =
+    `<div class="note-title" id="noteTitle">${esc(list.name)}</div>` +
+    `<ol class="items ${hidden?'hiddenmode':''}" id="items">` +
+    order.map((v,i)=>`<li data-i="${i}"><span class="n">${i+1}.</span><span class="v ${hidden?'hid':''}">${esc(v)}</span></li>`).join('') +
+    `</ol>`;
+  $('#noteScroll').scrollTop = 0;
+  show('note');
+}
+
+function openDecoy(i){
+  const d = DECOYS[i];
+  $('#search').value=''; renderFolder();
+  $('#noteDate').textContent = longDate(new Date(Date.now()-1000*60*60*24*(i+2)));
+  $('#noteBody').innerHTML = `<div class="note-title">${esc(d.title)}</div><div class="note-blank" contenteditable="true">${esc(d.body).replace(/\n/g,'<br>')}</div>`;
+  show('note');
+}
+
+/* Tap-to-reveal effect: the first row touched becomes the force. */
+$('#noteBody').addEventListener('click', e=>{
+  const li = e.target.closest('ol.hiddenmode li'); if (!li || !perf) return;
+  const i = +li.dataset.i;
+  const v = li.querySelector('.v');
+  if (!v.classList.contains('hid')) return;
+  if (!perf.forced){
+    perf.forced = true;
+    const f = perf.order.indexOf(perf.forceText);
+    if (f>=0 && f!==i){
+      [perf.order[i], perf.order[f]] = [perf.order[f], perf.order[i]];
+      const other = document.querySelector(`#items li[data-i="${f}"] .v`);
+      other.textContent = perf.order[f];
+      v.textContent = perf.order[i];
+    }
+  }
+  v.classList.remove('hid');
+});
+
+/* Long-press the note title to reveal every item (proves they're all different). */
+let lpt;
+$('#noteBody').addEventListener('pointerdown', e=>{
+  if (!e.target.closest('#noteTitle')) return;
+  lpt = setTimeout(()=>{ document.querySelectorAll('#items .v.hid').forEach(v=>v.classList.remove('hid')); }, 600);
+});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>$('#noteBody').addEventListener(ev, ()=>clearTimeout(lpt)));
+
+$('#backBtn').addEventListener('click', ()=>{ perf=null; show('folder'); });
+$('#shareBtn').addEventListener('click', async ()=>{
+  if (!perf || !navigator.share) return;
+  try{ await navigator.share({ title: perf.list.name, text: perf.order.map((v,i)=>`${i+1}. ${v}`).join('\n') }); }catch(e){}
+});
+
+/* ---------------- Settings ---------------- */
+function sw(id, on){ return `<label class="sw"><input type="checkbox" id="${id}" ${on?'checked':''}><span></span></label>`; }
+
+function openSettings(){ renderSettings(); show('settings'); }
+
+function renderSettings(){
+  $('#settingsBody').innerHTML = `
+  <div class="sec">
+    <div class="lbl">Effect</div>
+    <div class="cells"><div class="cell" style="display:block">
+      <div class="seg" id="modeSeg">
+        <button data-m="number" class="${S.mode==='number'?'on':''}">Named number</button>
+        <button data-m="tap" class="${S.mode==='tap'?'on':''}">Tap to reveal</button>
+      </div>
+    </div></div>
+    <div class="foot">${S.mode==='number'
+      ? 'Spectator names any number. Tap it into the blank screen, swipe up, then tap the list note. Their number lands on the force item.'
+      : 'Items open blurred. The first row the spectator taps reveals the force item. Long-press the note title to reveal the rest.'}</div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl">Lists &amp; force items</div>
+    <div class="cells">
+      ${S.lists.map((l,i)=>`<button class="cell" data-edit="${i}"><span>${esc(l.name)}</span><span class="val">${esc(l.force)} · ${l.items.length} ›</span></button>`).join('')}
+      <button class="cell act" id="addList">Add List</button>
+    </div>
+    <div class="foot">Each list appears as a note. Lists can be any length, in any language. Every item must be different.</div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl">Options</div>
+    <div class="cells">
+      <div class="cell"><span>New order every time</span>${sw('optShuffle', S.shuffle)}</div>
+      <div class="cell"><span>Show decoy notes</span>${sw('optDecoys', S.decoys)}</div>
+      <div class="cell"><span>Peek in date line</span>${sw('optPeek', S.peek)}</div>
+    </div>
+    <div class="foot">"Peek" adds the first two letters of the force item to the end of the note's date in small grey text.</div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl">Blank screen</div>
+    <div class="cells">
+      <div class="cell"><span>Open on blank screen</span>${sw('optBlank', S.startBlank)}</div>
+      <div class="cell"><span>Practice mode</span>${sw('optPractice', S.practice)}</div>
+      <button class="cell act" id="tryBlank">Go to blank screen now</button>
+    </div>
+    <div class="foot">Practice mode shows what you've tapped in faint grey at the bottom. Turn it off before you perform.</div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl">Share routines</div>
+    <div class="cells">
+      <button class="cell act" id="exportBtn">Export lists…</button>
+      <button class="cell act" id="importBtn">Import lists…</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl">How to perform</div>
+    <div class="help">
+      <h3>Secret door</h3>
+      <p>On the Notes screen, triple-tap <b>‹ Folders</b> (or long-press <b>Edit</b>) to open these settings.</p>
+      <h3>The blank screen</h3>
+      <p>The app opens on an empty screen that looks like it's still loading. It's an invisible keypad, laid out like a phone's:</p>
+      <div class="keymap"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>⌫</span><span>0</span><span>–</span></div>
+      <p style="margin-top:8px">Tap anywhere in a zone to enter that digit. Bottom-left deletes the last digit. <b>Swipe up</b> (from mid-screen, not the very bottom edge) and the Notes list fades in. <b>Swipe down</b> clears what you've entered. Swiping up with nothing entered just opens Notes normally.</p>
+      <h3>Named number</h3>
+      <ol>
+        <li>Choose a force item for a list above (e.g. <i>Umbrella</i>).</li>
+        <li>Open the app. While they think of a number from 1 to the list length, hold the phone casually.</li>
+        <li>When they say it, tap it into the blank screen and swipe up. It looks as if Notes just opened.</li>
+        <li>Tap the list's note, hand over the phone and let them count down to their number. It's your force item. Every other item is different and visible.</li>
+      </ol>
+      <h3>Second input (choose the force live)</h3>
+      <p>After the position, <b>swipe right</b>, then tap the item's number, i.e. its line number in the list editor. Then swipe up. Example: <code>3 7 → 1 2 ↑</code> puts item 12 at position 37. Leave it out to use the saved force item.</p>
+      <h3>Doing it again</h3>
+      <p>Long-press the big <b>Notes</b> title to get back to the blank screen. Leaving the app and coming back also returns there.</p>
+      <h3>Tap to reveal</h3>
+      <p>Hand over the open note. Every item is blurred. Whatever row they tap shows your force. Then long-press the title to show every item, all different.</p>
+      <h3>Install</h3>
+      <p>Safari › Share › <b>Add to Home Screen</b> (Android: Chrome menu › <b>Install app</b>). It's named "Notes," works offline, and opens full-screen.</p>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-bottom:30px">
+    <div class="cells"><button class="cell danger" id="resetBtn">Reset to defaults</button></div>
+  </div>`;
+
+  $('#modeSeg').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; S.mode=b.dataset.m; save(); renderSettings(); };
+  $('#optShuffle').onchange = e=>{ S.shuffle=e.target.checked; save(); };
+  $('#optDecoys').onchange = e=>{ S.decoys=e.target.checked; save(); };
+  $('#optPeek').onchange = e=>{ S.peek=e.target.checked; save(); };
+  $('#optBlank').onchange = e=>{ S.startBlank=e.target.checked; save(); };
+  $('#optPractice').onchange = e=>{ S.practice=e.target.checked; save(); };
+  $('#tryBlank').onclick = showBlank;
+  document.querySelectorAll('[data-edit]').forEach(b=> b.onclick = ()=>openEditor(+b.dataset.edit));
+  $('#addList').onclick = ()=>openEditor(-1);
+  $('#exportBtn').onclick = exportLists;
+  $('#importBtn').onclick = ()=>$('#importFile').click();
+  $('#resetBtn').onclick = ()=>{ if (confirmTwice()) { const seen=S.seenIntro; S=defaults(); S.seenIntro=seen; save(); renderSettings(); toast('Reset to defaults'); } };
+}
+let resetArm=0;
+function confirmTwice(){ const t=Date.now(); if (t-resetArm<2500){ resetArm=0; return true; } resetArm=t; toast('Tap again to reset everything'); return false; }
+
+$('#settingsDone').onclick = ()=>{ renderFolder(); show('folder'); };
+
+/* ---------------- List editor ---------------- */
+let editing = -1;
+function openEditor(i){
+  editing = i;
+  const l = i>=0 ? S.lists[i] : { name:'', items:[], force:'' };
+  $('#editorTitle').textContent = i>=0 ? 'Edit List' : 'New List';
+  $('#editorBody').innerHTML = `
+    <div class="sec"><div class="lbl">Note title</div><input class="field" id="edName" value="${esc(l.name)}" placeholder="e.g. Things to Pack" autocomplete="off"></div>
+    <div class="sec"><div class="lbl">Force item</div><select class="field" id="edForce"></select>
+      <div class="foot">This is the item that always gets picked.</div></div>
+    <div class="sec"><div class="lbl" id="edCount">Items (one per line)</div><textarea class="field" id="edItems" spellcheck="false" placeholder="One item per line">${esc(l.items.join('\n'))}</textarea>
+      <div class="foot">Duplicates are removed when you save. The number of lines sets the range of numbers to ask for.</div></div>
+    ${i>=0 && S.lists.length>1 ? `<div class="sec" style="margin-bottom:30px"><div class="cells"><button class="cell danger" id="edDelete">Delete List</button></div></div>` : ''}`;
+  const syncForce = ()=>{
+    const items = cleanItems($('#edItems').value);
+    const cur = $('#edForce').value || l.force;
+    $('#edForce').innerHTML = items.map((x,i)=>`<option value="${esc(x)}" ${x===cur?'selected':''}>${i+1}. ${esc(x)}</option>`).join('') || '<option value="">Add items first</option>';
+    $('#edCount').textContent = `Items (one per line) · ${items.length}`;
+  };
+  syncForce();
+  $('#edItems').addEventListener('input', syncForce);
+  const del = $('#edDelete');
+  if (del) del.onclick = ()=>{ if (confirmTwice()){ S.lists.splice(editing,1); save(); renderSettings(); show('settings'); } };
+  show('editor');
+}
+function cleanItems(txt){
+  const seen = new Set(), out = [];
+  for (const raw of txt.split('\n')){ const x=raw.trim(); if (!x) continue; const k=norm(x); if (seen.has(k)) continue; seen.add(k); out.push(x); }
+  return out;
+}
+$('#editorCancel').onclick = ()=>show('settings');
+$('#editorSave').onclick = ()=>{
+  const name = $('#edName').value.trim() || 'Untitled';
+  const items = cleanItems($('#edItems').value);
+  if (items.length < 2){ toast('Add at least two items'); return; }
+  const force = items.includes($('#edForce').value) ? $('#edForce').value : items[0];
+  const rec = { id: editing>=0 ? S.lists[editing].id : 'l'+Date.now().toString(36), name, items, force };
+  if (editing>=0) S.lists[editing]=rec; else S.lists.push(rec);
+  save(); renderSettings(); show('settings'); toast('Saved');
+};
+
+/* ---------------- Export / import ---------------- */
+async function exportLists(){
+  const data = JSON.stringify({ app:'forcebag', version:1, lists: S.lists.map(({name,items,force})=>({name,items,force})) }, null, 2);
+  const file = new File([data], 'force-bag-lists.json', { type:'application/json' });
+  if (navigator.canShare && navigator.canShare({ files:[file] })){
+    try { await navigator.share({ files:[file], title:'Force Bag lists' }); return; } catch(e){ if (e.name==='AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+$('#importFile').addEventListener('change', async e=>{
+  const f = e.target.files[0]; e.target.value=''; if (!f) return;
+  try{
+    const d = JSON.parse(await f.text());
+    const lists = (d.lists||[]).filter(l=>l && l.name && Array.isArray(l.items)).map(l=>{
+      const items = cleanItems(l.items.join('\n'));
+      return { id:'l'+Math.random().toString(36).slice(2), name:String(l.name), items, force: items.includes(l.force)?l.force:items[0] };
+    }).filter(l=>l.items.length>=2);
+    if (!lists.length) throw 0;
+    S.lists.push(...lists); save(); renderSettings(); toast(`Imported ${lists.length} list${lists.length>1?'s':''}`);
+  }catch(err){ toast("That file doesn't contain any lists"); }
+});
+
+/* ---------------- Boot ---------------- */
+renderFolder();
+if (!S.seenIntro){ S.seenIntro = true; save(); openSettings(); toast('Triple-tap “Folders” to get back here'); }
+else if (S.startBlank) showBlank();
+
+/* Coming back to the app (e.g. reopening it for a new spectator) returns to the blank screen. */
+document.addEventListener('visibilitychange', ()=>{
+  if (document.visibilityState !== 'visible' || !S.startBlank) return;
+  const cur = document.querySelector('.view:not(.hidden)');
+  if (cur && (cur.id === 'folder' || cur.id === 'note')) showBlank();
+});
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:'){
+  window.addEventListener('load', ()=> navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
 </body>
 </html>
